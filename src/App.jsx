@@ -23,14 +23,12 @@ function App() {
 
   const sensors = useSensors(useSensor(PointerSensor));
 
-  // drag start — показываем overlay
   const handleDragStart = ({ active }) => {
     const all = Object.values(boards[activeBoard]).flat();
     const task = all.find((t) => t.id === active.id);
     setActiveTask(task ?? null);
   };
 
-  // drag end — перенос между колонками/внутри
   const handleDragEnd = ({ active, over }) => {
     setActiveTask(null);
     if (!over) return;
@@ -44,14 +42,12 @@ function App() {
       const board = { ...updatedBoards[activeBoard] };
 
       if (over.data?.current?.type === "container") {
-        // брошено на контейнер (в конец)
         const destCol = over.id;
         const sourceTasks = [...board[sourceCol]];
         const [moved] = sourceTasks.splice(sourceIndex, 1);
         board[sourceCol] = sourceTasks;
         board[destCol] = [...board[destCol], moved];
       } else {
-        // брошено на элемент
         const destMeta = over.data.current?.sortable;
         if (!destMeta) return prevBoards;
         const destCol = destMeta.containerId;
@@ -74,11 +70,16 @@ function App() {
     });
   };
 
-  // добавить задачу
   const addTask = (col) => {
     const text = prompt("Введите название задачи:");
     if (!text) return;
-    const newTask = { id: Date.now().toString(), content: text, timer: null };
+    const newTask = {
+      id: Date.now().toString(),
+      content: text,
+      timer: null,
+      priority: "средний",
+      tags: []
+    };
     setBoards((prev) => ({
       ...prev,
       [activeBoard]: {
@@ -88,7 +89,6 @@ function App() {
     }));
   };
 
-  // редактировать задачу
   const editTask = (col, id, newText) => {
     setBoards((prev) => ({
       ...prev,
@@ -101,7 +101,6 @@ function App() {
     }));
   };
 
-  // удалить задачу
   const deleteTask = (col, id) => {
     setBoards((prev) => ({
       ...prev,
@@ -112,7 +111,42 @@ function App() {
     }));
   };
 
-  // запуск таймера: добавляем timer и переносим в inProgress
+  const changePriority = (col, id, newPriority) => {
+    setBoards((prev) => ({
+      ...prev,
+      [activeBoard]: {
+        ...prev[activeBoard],
+        [col]: prev[activeBoard][col].map((t) =>
+          t.id === id ? { ...t, priority: newPriority } : t
+        )
+      }
+    }));
+  };
+
+  const addTag = (col, id, tag) => {
+    setBoards((prev) => ({
+      ...prev,
+      [activeBoard]: {
+        ...prev[activeBoard],
+        [col]: prev[activeBoard][col].map((t) =>
+          t.id === id ? { ...t, tags: [...t.tags, tag] } : t
+        )
+      }
+    }));
+  };
+
+  const removeTag = (col, id, tag) => {
+    setBoards((prev) => ({
+      ...prev,
+      [activeBoard]: {
+        ...prev[activeBoard],
+        [col]: prev[activeBoard][col].map((t) =>
+          t.id === id ? { ...t, tags: t.tags.filter((tg) => tg !== tag) } : t
+        )
+      }
+    }));
+  };
+
   const startTimer = (id, fromCol, seconds) => {
     setBoards((prev) => {
       const updated = { ...prev };
@@ -131,21 +165,17 @@ function App() {
     });
   };
 
-  // глобальный тикер таймера
   useEffect(() => {
     const interval = setInterval(() => {
       setBoards((prevBoards) => {
         const updatedBoards = { ...prevBoards };
-
         for (const boardName of Object.keys(updatedBoards)) {
           const board = { ...updatedBoards[boardName] };
-
           for (const col of Object.keys(board)) {
             board[col] = board[col].map((task) => {
               if (task.timer?.running) {
                 const next = task.timer.seconds - 1;
                 if (next <= 0) {
-                  // останавливаем таймер на 0
                   return { ...task, timer: { seconds: 0, running: false } };
                 }
                 return { ...task, timer: { seconds: next, running: true } };
@@ -153,18 +183,14 @@ function App() {
               return task;
             });
           }
-
           updatedBoards[boardName] = board;
         }
-
         return updatedBoards;
       });
     }, 1000);
-
     return () => clearInterval(interval);
   }, []);
 
-  // создать/удалить доску
   const createBoard = () => {
     const name = prompt("Введите название новой доски:");
     if (!name) return;
@@ -207,35 +233,15 @@ function App() {
             {name}
           </button>
         ))}
-        <button
-          onClick={createBoard}
-          style={{
-            padding: "8px 12px",
-            borderRadius: "6px",
-            border: "1px solid #28a745",
-            background: "#2a3d2a",
-            color: "#28a745",
-            cursor: "pointer"
-          }}
-        >
+        <button onClick={createBoard} style={{ padding: "8px 12px", borderRadius: "6px", border: "1px solid #28a745", background: "#2a3d2a", color: "#28a745", cursor: "pointer" }}>
           + Создать доску
         </button>
-        <button
-          onClick={() => deleteBoard(activeBoard)}
-          style={{
-            padding: "8px 12px",
-            borderRadius: "6px",
-            border: "1px solid #dc3545",
-            background: "#3d2a2a",
-            color: "#dc3545",
-            cursor: "pointer"
-          }}
-        >
+        <button onClick={() => deleteBoard(activeBoard)} style={{ padding: "8px 12px", borderRadius: "6px", border: "1px solid #dc3545", background: "#3d2a2a", color: "#dc3545", cursor: "pointer" }}>
           🗑 Удалить доску
         </button>
       </div>
 
-      {/* Активная доска */}
+            {/* Активная доска */}
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -252,6 +258,9 @@ function App() {
               onEditTask={(id, text) => editTask(col, id, text)}
               onDeleteTask={(id) => deleteTask(col, id)}
               onStartTimer={(id, seconds) => startTimer(id, col, seconds)}
+              onChangePriority={(id, priority) => changePriority(col, id, priority)}
+              onAddTag={(id, tag) => addTag(col, id, tag)}
+              onRemoveTag={(id, tag) => removeTag(col, id, tag)}
             />
           ))}
         </div>
@@ -277,3 +286,4 @@ function App() {
 }
 
 export default App;
+

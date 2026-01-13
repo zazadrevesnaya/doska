@@ -3,7 +3,17 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { useDroppable } from "@dnd-kit/core";
 import Task from "./Task";
 
-function Column({ name, tasks, onAddTask, onEditTask, onDeleteTask, onStartTimer }) {
+function Column({
+  name,
+  tasks,
+  onAddTask,
+  onEditTask,
+  onDeleteTask,
+  onStartTimer,
+  onChangePriority,
+  onAddTag,
+  onRemoveTag
+}) {
   const { setNodeRef, isOver } = useDroppable({
     id: name,
     data: { type: "container" }
@@ -68,9 +78,14 @@ function Column({ name, tasks, onAddTask, onEditTask, onDeleteTask, onStartTimer
             index={i}
             containerId={name}
             timer={task.timer}
+            priority={task.priority}
+            tags={task.tags}
             onEdit={(text) => onEditTask(task.id, text)}
             onDelete={() => onDeleteTask(task.id)}
             onStartTimer={(id, seconds) => onStartTimer(id, seconds)}
+            onChangePriority={(id, priority) => onChangePriority(id, priority)}
+            onAddTag={(id, tag) => onAddTag(id, tag)}
+            onRemoveTag={(id, tag) => onRemoveTag(id, tag)}
           />
         ))}
       </SortableContext>
